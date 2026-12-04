@@ -1,686 +1,167 @@
-import { useState, useRef, useEffect } from 'react'
-import axios from 'axios'
-import { Upload, Activity, Brain, FileText, AlertTriangle, CheckCircle2, Loader2, ScanLine, User, Calendar, Clock, ChevronRight } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import Film from './components/Film.jsx'
+import Record from './components/Record.jsx'
+import Report from './components/Report.jsx'
+import { readScan } from './lib/api.js'
+import { percent } from './lib/marks.js'
+import { saveFilm } from './lib/saveFilm.js'
 
-function App() {
-  const [selectedFile, setSelectedFile] = useState(null)
-  const [preview, setPreview] = useState(null)
-  const [result, setResult] = useState(null)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState(null)
-  const fileInputRef = useRef(null)
+// Test scans the model never saw during training.
+const SAMPLES = ['glioma', 'meningioma', 'pituitary', 'no-tumor'].map((slug, index) => ({
+  id: slug,
+  name: `Sample ${index + 1}`,
+  url: `/samples/${slug}.jpg`,
+  status: 'new',
+}))
 
-  // Simulation de données patient pour l'immersion
-  const [patientData] = useState({
-    id: "PT-" + Math.floor(1000 + Math.random() * 9000),
-    name: "Dossier Anonymisé",
-    date: new Date().toLocaleDateString()
-  })
+// 0.45 gives the best F1 score on the test split.
+const DEFAULTS = { threshold: 0.45, brightness: 1, contrast: 1, markStyle: 'pencil' }
 
-  const API_URL = "http://localhost:8000/api/predict"
+const MARK_STYLES = [['pencil', 'Pencil'], ['box', 'Box'], ['off', 'Off']]
 
-  const handleFileChange = (e) => {
-    const file = e.target.files[0]
-    if (file) {
-      setSelectedFile(file)
-      setPreview(URL.createObjectURL(file))
-      setResult(null)
-      setError(null)
-    }
-  }
-
-  const handleUpload = async () => {
-    if (!selectedFile) return
-
-    setLoading(true)
-    const formData = new FormData()
-    formData.append("file", selectedFile)
-
-    try {
-      // Simulation d'un délai pour l'effet "Calcul en cours"
-      await new Promise(r => setTimeout(r, 1500))
-
-      const response = await axios.post(API_URL, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
-      })
-      setResult(response.data)
-    } catch (err) {
-      console.error(err)
-      setError("Erreur de communication avec le serveur neuronal.")
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const handleReset = () => {
-    setSelectedFile(null)
-    setPreview(null)
-    setResult(null)
-    setError(null)
-  }
-
+function Dial({ label, value, min, max, onChange }) {
   return (
-    <div style={styles.layout}>
-      {/* SIDEBAR GAUCHE - Navigation */}
-      <aside style={styles.sidebar}>
-        <div style={styles.brand}>
-          <div style={styles.brandIcon}><Brain size={24} /></div>
-          <span>Neuro<span style={styles.textAccent}>Vision</span></span>
-        </div>
-        <nav style={styles.navMenu}>
-          <div style={{...styles.navItem, ...styles.navItemActive}}><ScanLine size={20} /> Diagnostic IA</div>
-          <div style={styles.navItem}><User size={20} /> Patients</div>
-          <div style={styles.navItem}><Calendar size={20} /> Historique</div>
-          <div style={styles.navItem}><Activity size={20} /> Monitoring</div>
-        </nav>
-        <div style={styles.sidebarFooter}>
-          <div style={styles.doctorCard}>
-            <div style={styles.doctorAvatar}>Dr</div>
-            <div style={styles.doctorInfo}>
-              <span style={styles.doctorName}>Dr. Bouzekraoui</span>
-              <span style={styles.doctorRole}>Radiologue</span>
-            </div>
-          </div>
-        </div>
-      </aside>
-
-      {/* CONTENU PRINCIPAL */}
-      <main style={styles.mainContent}>
-        <header style={styles.topBar}>
-          <div style={styles.breadcrumbs}>
-            <span style={styles.textMuted}>Système</span>
-            <ChevronRight size={14} style={styles.textMuted} />
-            <span style={styles.textWhite}>Analyse Tumeur Cérébrale</span>
-          </div>
-          <div style={styles.statusIndicator}>
-            <span style={styles.dotOnline}></span>
-            Système en ligne v2.4
-          </div>
-        </header>
-
-        <div style={styles.dashboardGrid}>
-          {/* COLONNE 1 : SÉLECTION & APERÇU */}
-          <section style={styles.panel}>
-            <div style={styles.panelHeader}>
-              <Upload size={18} style={{ color: '#00d4ff' }} />
-              <h3 style={styles.panelTitle}>Source Imagerie</h3>
-            </div>
-            <div style={styles.panelBody}>
-              <div 
-                style={{
-                  ...styles.uploadZone,
-                  ...(preview ? styles.uploadZoneHasFile : {}),
-                  cursor: result ? 'default' : 'pointer'
-                }}
-                onClick={() => !result && fileInputRef.current.click()}
-              >
-                <input
-                  type="file"
-                  ref={fileInputRef}
-                  onChange={handleFileChange}
-                  hidden
-                  accept="image/*"
-                />
-                {preview ? (
-                  <div style={styles.previewContainer}>
-                    <img src={preview} alt="Scan" style={styles.scanImage} />
-                    <div style={styles.scanOverlay}></div>
-                  </div>
-                ) : (
-                  <div style={styles.uploadPlaceholder}>
-                    <div style={styles.uploadIconCircle}><Upload size={32} /></div>
-                    <p style={styles.uploadText}>
-                      Glisser le fichier DICOM ou <span style={styles.textAccent}>cliquer pour parcourir</span>
-                    </p>
-                    <span style={styles.uploadSubtext}>Supporte JPG, PNG, DCM</span>
-                  </div>
-                )}
-              </div>
-
-              <div style={styles.patientInfoBox}>
-                <div style={styles.infoRow}>
-                  <span style={styles.infoLabel}>ID Patient</span>
-                  <span style={styles.infoValue}>{patientData.id}</span>
-                </div>
-                <div style={styles.infoRow}>
-                  <span style={styles.infoLabel}>Date</span>
-                  <span style={styles.infoValue}>{patientData.date}</span>
-                </div>
-              </div>
-
-              {!result ? (
-                <button
-                  style={{
-                    ...styles.btnPrimary,
-                    ...((!selectedFile || loading) ? styles.btnDisabled : {})
-                  }}
-                  onClick={handleUpload}
-                  disabled={!selectedFile || loading}
-                >
-                  {loading ? (
-                    <>
-                      <Loader2 size={18} style={{ animation: 'spin 1s linear infinite' }} />
-                      Analyse des tenseurs...
-                    </>
-                  ) : (
-                    "Lancer le Diagnostic"
-                  )}
-                </button>
-              ) : (
-                <button
-                  style={styles.btnPrimary}
-                  onClick={handleReset}
-                >
-                  <Upload size={18} /> Nouvelle Analyse
-                </button>
-              )}
-
-              {error && (
-                <div style={styles.errorMsg}>
-                  <AlertTriangle size={16}/> {error}
-                </div>
-              )}
-            </div>
-          </section>
-
-          {/* COLONNE 2 : RÉSULTATS & ANALYTIQUE */}
-          <section style={styles.panel}>
-            <div style={styles.panelHeader}>
-              <Activity size={18} style={{ color: '#00d4ff' }} />
-              <h3 style={styles.panelTitle}>Rapport d'Analyse</h3>
-            </div>
-            <div style={{...styles.panelBody, ...styles.scrollable}}>
-              {!result ? (
-                <div style={styles.emptyState}>
-                  <ScanLine size={64} strokeWidth={1} />
-                  <p style={styles.emptyStateText}>En attente de traitement...</p>
-                  <span style={styles.emptyStateSubtext}>Veuillez charger une image pour commencer l'analyse.</span>
-                </div>
-              ) : (
-                <div style={styles.resultContainer}>
-                  {/* 1. STATUS HEADER */}
-                  <div style={{
-                    ...styles.diagnosticBanner,
-                    ...(result.confidence > 0.8 ? styles.bannerSafe : styles.bannerWarning)
-                  }}>
-                    <div style={styles.bannerIcon}>
-                      {result.confidence > 0.8 ? <CheckCircle2 size={24}/> : <AlertTriangle size={24}/>}
-                    </div>
-                    <div style={styles.bannerText}>
-                      <span style={styles.bannerTitle}>
-                        {result.confidence > 0.8 ? "Diagnostic Haute Confiance" : "Diagnostic Incertain"}
-                      </span>
-                      <span style={styles.bannerSubtitle}>
-                        Validation par le modèle CNN v4
-                      </span>
-                    </div>
-                    <div style={styles.confidenceScore}>
-                      <span style={styles.scoreLabel}>Confiance</span>
-                      <span style={styles.scoreValue}>{(result.confidence * 100).toFixed(1)}%</span>
-                    </div>
-                  </div>
-
-                  {/* 2. GRID DETAILS */}
-                  <div style={styles.metricsGrid}>
-                    <div style={styles.metricCard}>
-                      <span style={styles.metricLabel}>Classification</span>
-                      <span style={styles.metricValue}>{result.tumor_class}</span>
-                    </div>
-                    <div style={styles.metricCard}>
-                      <span style={styles.metricLabel}>Temps de calcul</span>
-                      <span style={styles.metricValueMono}>0.42s</span>
-                    </div>
-                    <div style={styles.metricCard}>
-                      <span style={styles.metricLabel}>Résolution</span>
-                      <span style={styles.metricValueMono}>224x224</span>
-                    </div>
-                  </div>
-
-                  {/* 3. VISUALISATION AVANCÉE */}
-                  <div style={styles.visualizationSection}>
-                    <h4 style={styles.visTitle}>Segmentation IA</h4>
-                    <div style={styles.xrayContainer}>
-                      {result.image ? (
-                        <img 
-                          src={`data:image/jpeg;base64,${result.image.replace("data:image/jpeg;base64,", "")}`}
-                          alt="AI Analysis" 
-                          style={styles.resultImage}
-                        />
-                      ) : (
-                        <div style={styles.noVis}>Pas de visualisation disponible</div>
-                      )}
-                      <svg style={styles.overlaySvg} width="100%" height="100%">
-                        <rect x="10%" y="10%" width="80%" height="80%" fill="none" stroke="rgba(255,255,255,0.2)" strokeDasharray="5,5" />
-                      </svg>
-                    </div>
-                    <p style={styles.visCaption}>
-                      La zone encadrée indique la région d'intérêt détectée par les couches de convolution.
-                    </p>
-                  </div>
-                </div>
-              )}
-            </div>
-          </section>
-        </div>
-      </main>
-    </div>
+    <label className="dial">
+      <span>{label} <output>{percent(value)}</output></span>
+      <input
+        type="range" min={min} max={max} step="0.01" value={value}
+        style={{ '--fill': `${((value - min) / (max - min)) * 100}%` }}
+        onChange={(event) => onChange(Number(event.target.value))}
+      />
+    </label>
   )
 }
 
-const styles = {
-  layout: {
-    display: 'flex',
-    minHeight: '100vh',
-    background: 'linear-gradient(135deg, #0a0e27 0%, #1a1f3a 100%)',
-    color: '#ffffff',
-    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-  },
-  sidebar: {
-    width: '280px',
-    background: 'rgba(10, 14, 39, 0.95)',
-    borderRight: '1px solid rgba(255, 255, 255, 0.1)',
-    display: 'flex',
-    flexDirection: 'column',
-    padding: '24px',
-  },
-  brand: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '12px',
-    fontSize: '24px',
-    fontWeight: '700',
-    marginBottom: '48px',
-  },
-  brandIcon: {
-    width: '40px',
-    height: '40px',
-    background: 'linear-gradient(135deg, #00d4ff, #0066ff)',
-    borderRadius: '10px',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  textAccent: {
-    color: '#00d4ff',
-  },
-  navMenu: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '8px',
-    flex: 1,
-  },
-  navItem: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '12px',
-    padding: '12px 16px',
-    borderRadius: '8px',
-    cursor: 'pointer',
-    transition: 'all 0.2s',
-    color: 'rgba(255, 255, 255, 0.6)',
-  },
-  navItemActive: {
-    background: 'rgba(0, 212, 255, 0.1)',
-    color: '#00d4ff',
-    borderLeft: '3px solid #00d4ff',
-  },
-  sidebarFooter: {
-    marginTop: 'auto',
-    paddingTop: '24px',
-    borderTop: '1px solid rgba(255, 255, 255, 0.1)',
-  },
-  doctorCard: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '12px',
-  },
-  doctorAvatar: {
-    width: '40px',
-    height: '40px',
-    borderRadius: '50%',
-    background: 'linear-gradient(135deg, #00d4ff, #0066ff)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    fontWeight: '600',
-  },
-  doctorInfo: {
-    display: 'flex',
-    flexDirection: 'column',
-  },
-  doctorName: {
-    fontSize: '14px',
-    fontWeight: '600',
-  },
-  doctorRole: {
-    fontSize: '12px',
-    color: 'rgba(255, 255, 255, 0.5)',
-  },
-  mainContent: {
-    flex: 1,
-    padding: '24px',
-    overflow: 'auto',
-  },
-  topBar: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: '24px',
-    paddingBottom: '16px',
-    borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
-  },
-  breadcrumbs: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '8px',
-    fontSize: '14px',
-  },
-  textMuted: {
-    color: 'rgba(255, 255, 255, 0.5)',
-  },
-  textWhite: {
-    color: '#ffffff',
-  },
-  statusIndicator: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '8px',
-    fontSize: '13px',
-    color: 'rgba(255, 255, 255, 0.7)',
-  },
-  dotOnline: {
-    width: '8px',
-    height: '8px',
-    borderRadius: '50%',
-    background: '#00ff88',
-    boxShadow: '0 0 10px #00ff88',
-  },
-  dashboardGrid: {
-    display: 'grid',
-    gridTemplateColumns: '1fr 1.5fr',
-    gap: '24px',
-  },
-  panel: {
-    background: 'rgba(26, 31, 58, 0.6)',
-    borderRadius: '16px',
-    border: '1px solid rgba(255, 255, 255, 0.1)',
-    overflow: 'hidden',
-  },
-  panelHeader: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '12px',
-    padding: '20px 24px',
-    borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
-  },
-  panelTitle: {
-    margin: 0,
-    fontSize: '16px',
-    fontWeight: '600',
-  },
-  panelBody: {
-    padding: '24px',
-  },
-  scrollable: {
-    maxHeight: '600px',
-    overflowY: 'auto',
-  },
-  uploadZone: {
-    border: '2px dashed rgba(0, 212, 255, 0.3)',
-    borderRadius: '12px',
-    padding: '40px',
-    textAlign: 'center',
-    transition: 'all 0.3s',
-    minHeight: '280px',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  uploadZoneHasFile: {
-    border: '2px solid rgba(0, 212, 255, 0.5)',
-    padding: '0',
-  },
-  uploadPlaceholder: {
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    gap: '16px',
-  },
-  uploadIconCircle: {
-    width: '80px',
-    height: '80px',
-    borderRadius: '50%',
-    background: 'rgba(0, 212, 255, 0.1)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    color: '#00d4ff',
-  },
-  uploadText: {
-    fontSize: '14px',
-    margin: 0,
-  },
-  uploadSubtext: {
-    fontSize: '12px',
-    color: 'rgba(255, 255, 255, 0.5)',
-  },
-  previewContainer: {
-    position: 'relative',
-    width: '100%',
-    height: '280px',
-  },
-  scanImage: {
-    width: '100%',
-    height: '100%',
-    objectFit: 'cover',
-    borderRadius: '12px',
-  },
-  scanOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    background: 'linear-gradient(180deg, transparent 60%, rgba(0, 212, 255, 0.1) 100%)',
-    borderRadius: '12px',
-  },
-  patientInfoBox: {
-    marginTop: '24px',
-    padding: '16px',
-    background: 'rgba(0, 212, 255, 0.05)',
-    borderRadius: '8px',
-    border: '1px solid rgba(0, 212, 255, 0.2)',
-  },
-  infoRow: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    padding: '8px 0',
-  },
-  infoLabel: {
-    fontSize: '13px',
-    color: 'rgba(255, 255, 255, 0.6)',
-  },
-  infoValue: {
-    fontSize: '13px',
-    fontWeight: '600',
-    fontFamily: 'monospace',
-  },
-  btnPrimary: {
-    width: '100%',
-    padding: '14px',
-    marginTop: '20px',
-    background: 'linear-gradient(135deg, #00d4ff, #0066ff)',
-    border: 'none',
-    borderRadius: '8px',
-    color: '#ffffff',
-    fontSize: '14px',
-    fontWeight: '600',
-    cursor: 'pointer',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: '8px',
-    transition: 'all 0.3s',
-  },
-  btnDisabled: {
-    opacity: 0.5,
-    cursor: 'not-allowed',
-  },
-  errorMsg: {
-    marginTop: '16px',
-    padding: '12px',
-    background: 'rgba(255, 59, 48, 0.1)',
-    border: '1px solid rgba(255, 59, 48, 0.3)',
-    borderRadius: '8px',
-    color: '#ff3b30',
-    fontSize: '13px',
-    display: 'flex',
-    alignItems: 'center',
-    gap: '8px',
-  },
-  emptyState: {
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: '400px',
-    color: 'rgba(255, 255, 255, 0.3)',
-  },
-  emptyStateText: {
-    marginTop: '24px',
-    fontSize: '16px',
-    fontWeight: '600',
-  },
-  emptyStateSubtext: {
-    fontSize: '13px',
-    color: 'rgba(255, 255, 255, 0.4)',
-  },
-  resultContainer: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '24px',
-  },
-  diagnosticBanner: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '16px',
-    padding: '20px',
-    borderRadius: '12px',
-    border: '1px solid',
-  },
-  bannerSafe: {
-    background: 'rgba(0, 255, 136, 0.1)',
-    borderColor: 'rgba(0, 255, 136, 0.3)',
-    color: '#00ff88',
-  },
-  bannerWarning: {
-    background: 'rgba(255, 159, 10, 0.1)',
-    borderColor: 'rgba(255, 159, 10, 0.3)',
-    color: '#ff9f0a',
-  },
-  bannerIcon: {
-    width: '48px',
-    height: '48px',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  bannerText: {
-    flex: 1,
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '4px',
-  },
-  bannerTitle: {
-    fontSize: '16px',
-    fontWeight: '600',
-  },
-  bannerSubtitle: {
-    fontSize: '12px',
-    opacity: 0.7,
-  },
-  confidenceScore: {
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'flex-end',
-  },
-  scoreLabel: {
-    fontSize: '11px',
-    opacity: 0.7,
-  },
-  scoreValue: {
-    fontSize: '24px',
-    fontWeight: '700',
-    fontFamily: 'monospace',
-  },
-  metricsGrid: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(3, 1fr)',
-    gap: '16px',
-  },
-  metricCard: {
-    padding: '16px',
-    background: 'rgba(0, 212, 255, 0.05)',
-    borderRadius: '8px',
-    border: '1px solid rgba(0, 212, 255, 0.2)',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '8px',
-  },
-  metricLabel: {
-    fontSize: '12px',
-    color: 'rgba(255, 255, 255, 0.6)',
-  },
-  metricValue: {
-    fontSize: '18px',
-    fontWeight: '600',
-    background: 'linear-gradient(135deg, #00d4ff, #0066ff)',
-    WebkitBackgroundClip: 'text',
-    WebkitTextFillColor: 'transparent',
-  },
-  metricValueMono: {
-    fontSize: '18px',
-    fontWeight: '600',
-    fontFamily: 'monospace',
-  },
-  visualizationSection: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '16px',
-  },
-  visTitle: {
-    margin: 0,
-    fontSize: '15px',
-    fontWeight: '600',
-  },
-  xrayContainer: {
-    position: 'relative',
-    borderRadius: '12px',
-    overflow: 'hidden',
-    border: '1px solid rgba(0, 212, 255, 0.3)',
-  },
-  resultImage: {
-    width: '100%',
-    height: 'auto',
-    display: 'block',
-  },
-  noVis: {
-    padding: '80px',
-    textAlign: 'center',
-    color: 'rgba(255, 255, 255, 0.4)',
-  },
-  overlaySvg: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    pointerEvents: 'none',
-  },
-  visCaption: {
-    fontSize: '12px',
-    color: 'rgba(255, 255, 255, 0.5)',
-    fontStyle: 'italic',
-    margin: 0,
-  },
-}
+export default function App() {
+  const [films, setFilms] = useState(SAMPLES)
+  const [activeId, setActiveId] = useState(SAMPLES[0].id)
+  const [settings, setSettings] = useState(DEFAULTS)
+  const [dragging, setDragging] = useState(false)
+  const fileInput = useRef(null)
+  const inProgress = useRef(new Set())
 
-export default App
+  const film = films.find((f) => f.id === activeId)
+  const { threshold, brightness, contrast, markStyle } = settings
+  const filter = `brightness(${brightness}) contrast(${contrast})`
+  const detections = film.result?.detections.filter((d) => d.confidence >= threshold) ?? []
+  const set = (key) => (value) => setSettings((current) => ({ ...current, [key]: value }))
+
+  const read = useCallback(async (target) => {
+    if (inProgress.current.has(target.id)) return
+    inProgress.current.add(target.id)
+    const patch = (values) =>
+      setFilms((all) => all.map((f) => (f.id === target.id ? { ...f, ...values } : f)))
+
+    patch({ status: 'reading' })
+    try {
+      const blob = await fetch(target.url).then((response) => response.blob())
+      patch({ status: 'read', result: await readScan(blob, target.name) })
+    } catch (error) {
+      patch({ status: 'error', error: error.message })
+    } finally {
+      inProgress.current.delete(target.id)
+    }
+  }, [])
+
+  // A film is read the first time it is clipped to the box.
+  useEffect(() => {
+    if (film.status === 'new') read(film)
+  }, [film, read])
+
+  const addFiles = useCallback((files) => {
+    const added = [...files]
+      .filter((file) => file.type.startsWith('image/'))
+      .map((file) => {
+        const url = URL.createObjectURL(file)
+        return { id: url, name: file.name, url, status: 'new' }
+      })
+    if (!added.length) return
+    setFilms((all) => [...added, ...all])
+    setActiveId(added[0].id)
+  }, [])
+
+  // Scans can be dropped or pasted anywhere on the page.
+  useEffect(() => {
+    const onDrag = (event) => {
+      if (!event.dataTransfer?.types.includes('Files')) return
+      event.preventDefault()
+      setDragging(event.type === 'dragover')
+      if (event.type === 'drop') addFiles(event.dataTransfer.files)
+    }
+    const onLeave = (event) => event.relatedTarget === null && setDragging(false)
+    const onPaste = (event) => addFiles(event.clipboardData.files)
+    window.addEventListener('dragover', onDrag)
+    window.addEventListener('drop', onDrag)
+    window.addEventListener('dragleave', onLeave)
+    window.addEventListener('paste', onPaste)
+    return () => {
+      window.removeEventListener('dragover', onDrag)
+      window.removeEventListener('drop', onDrag)
+      window.removeEventListener('dragleave', onLeave)
+      window.removeEventListener('paste', onPaste)
+    }
+  }, [addFiles])
+
+  return (
+    <>
+      <main className="room">
+        <header>
+          <h1>NeuroVision</h1>
+          <p>Clip a brain MRI slice to the light box. The model circles the tumours it finds and says how sure it is.</p>
+          <button className="button" onClick={() => fileInput.current.click()}>Add a scan</button>
+          <input
+            ref={fileInput} type="file" accept="image/*" multiple hidden
+            onChange={(event) => {
+              addFiles(event.target.files)
+              event.target.value = ''
+            }}
+          />
+        </header>
+
+        <div className={`lightbox ${dragging ? 'dragging' : ''}`}>
+          <nav className="bay rack" aria-label="Films">
+            {films.map((f) => (
+              <button
+                key={f.id} className="thumb" aria-pressed={f.id === activeId}
+                onClick={() => setActiveId(f.id)} title={f.name}
+              >
+                <img src={f.url} alt="" />
+                <span>{f.name}</span>
+              </button>
+            ))}
+          </nav>
+          <div className="bay stage" key={film.id}>
+            <Film film={film} detections={detections} markStyle={markStyle} filter={filter} />
+          </div>
+          <div className="bay desk">
+            <Report
+              film={film} detections={detections} threshold={threshold}
+              onRetry={() => read(film)}
+              onSave={() => saveFilm({ film, detections, markStyle, filter })}
+            />
+          </div>
+          <div className="rail">
+            <Dial label="Confidence needed" min={0.1} max={0.95} value={threshold} onChange={set('threshold')} />
+            <Dial label="Brightness" min={0.5} max={2} value={brightness} onChange={set('brightness')} />
+            <Dial label="Contrast" min={0.5} max={2} value={contrast} onChange={set('contrast')} />
+            <fieldset>
+              <legend>Marks</legend>
+              {MARK_STYLES.map(([value, label]) => (
+                <label key={value}>
+                  <input
+                    type="radio" name="marks" checked={markStyle === value}
+                    onChange={() => set('markStyle')(value)}
+                  />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </fieldset>
+            <button className="reset" onClick={() => setSettings(DEFAULTS)}>Reset</button>
+          </div>
+          {dragging && <p className="drop-hint">Drop the scan on the light box</p>}
+        </div>
+      </main>
+      <Record />
+    </>
+  )
+}

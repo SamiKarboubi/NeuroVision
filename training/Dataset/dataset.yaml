@@ -1,0 +1,7 @@
+# Relative to this file's folder; evaluate.py and the notebook resolve it to an absolute path.
+path: .
+train: Train
+val: Val
+test: Test
+nc: 4
+names: [Glioma, Meningioma, No Tumor, Pituitary]

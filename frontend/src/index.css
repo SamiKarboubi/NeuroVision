@@ -1,17 +1,318 @@
-/* src/index.css */
+/* A radiology reading room: two-tone hospital wall, a steel light box with
+   three lit bays, black films, and one yellow grease pencil. */
+
 :root {
-  font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
-  color-scheme: dark;
-}
-body { 
-  margin: 0; 
-  padding: 0; 
-  width: 100vw; 
-  height: 100vh; 
-  overflow: hidden; 
+  --wall: #d3e2d0;
+  --dado: #2c6153;
+  --stripe: #17392f;
+  --ink: #12241e;
+  --steel: #bcc4bf;
+  --steel-light: #dfe4e0;
+  --steel-dark: #7f8984;
+  --lamp: #fbfff3;
+  --film: #0b0e0f;
+  --pencil: #ffd83d;
+  --paper: #fffef6;
+  --gutter: max(4vw, 16px);
+  color-scheme: light;
 }
 
-#root { 
-  width: 100%; 
-  height: 100%; 
+* { box-sizing: border-box; min-width: 0; }
+
+body {
+  margin: 0;
+  background: var(--dado);
+  color: var(--ink);
+  font: 16px/1.5 Barlow, 'Segoe UI', sans-serif;
+  overflow-x: clip;
+}
+
+h1, h2, h3, p, figure, ul, fieldset { margin: 0; padding: 0; }
+h1, h2 { font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 600; line-height: 1; }
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+
+/* Wall: pale paint above, gloss green below, a dark stripe between them. */
+.room {
+  min-height: min(100svh, 980px);
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 22px;
+  padding: 24px var(--gutter) 36px;
+  background: linear-gradient(var(--wall) 0 62%, var(--stripe) 62% calc(62% + 10px), var(--dado) calc(62% + 10px));
+}
+
+header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 32px;
+  width: 100%;
+  max-width: 1360px;
+  margin-inline: auto;
+}
+h1 { font-size: 52px; letter-spacing: -0.01em; }
+header p { max-width: 52ch; line-height: 1.35; }
+
+.button {
+  min-height: 44px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--ink);
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+.button:hover { background: #28483d; }
+.button:active { transform: translateY(1px); }
+
+/* Light box */
+.lightbox {
+  position: relative;
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1.45fr) minmax(300px, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 10px;
+  width: 100%;
+  max-width: 1360px;
+  margin-inline: auto;
+  padding: 12px;
+  border-radius: 6px;
+  background: linear-gradient(var(--steel-light), var(--steel) 30%, #a9b2ad);
+  box-shadow: inset 0 1px #fff, inset 0 -2px var(--steel-dark), 0 10px 0 -2px rgb(10 35 28 / 0.28);
+}
+.bay {
+  position: relative;
+  background: radial-gradient(120% 90% at 50% 45%, #fff, var(--lamp) 55%, #e9f3e3);
+  box-shadow: inset 0 0 0 1px var(--steel-dark), inset 0 0 26px rgb(160 200 170 / 0.35);
+}
+
+/* Small films */
+.rack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  overflow-y: auto;
+  /* Never taller than the film next to it, however many scans are added. */
+  height: 0;
+  min-height: 100%;
+  scrollbar-width: thin;
+}
+.thumb {
+  flex: none;
+  padding: 5px;
+  border: 0;
+  background: var(--film);
+  color: #e8efe9;
+  clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 11px, 100% 100%, 0 100%);
+  cursor: pointer;
+}
+.thumb img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; opacity: 0.72; }
+.thumb:hover img, .thumb[aria-pressed='true'] img { opacity: 1; }
+.thumb span {
+  display: block;
+  padding: 4px 2px 1px;
+  font-size: 14px;
+  line-height: 1.3;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.thumb[aria-pressed='true'] { background: var(--pencil); color: var(--ink); }
+.thumb:focus-visible { outline-offset: -3px; outline-color: var(--pencil); }
+
+/* Large film. The lamp flickers once when a film is clipped to it. */
+.stage { display: grid; place-items: center; padding: 0 20px 18px; animation: strike 0.5s steps(1); }
+@keyframes strike {
+  0% { filter: brightness(0.72); }
+  18% { filter: brightness(1); }
+  30% { filter: brightness(0.8); }
+  45% { filter: brightness(1); }
+}
+.film {
+  position: relative;
+  align-self: start;
+  width: min(100%, 660px, max(380px, 100svh - 300px));
+  padding: 24px 14px 14px;
+  background: var(--film);
+  color: #dfe8e2;
+  clip-path: polygon(0 0, calc(100% - 26px) 0, 100% 26px, 100% 100%, 0 100%);
+}
+.film figcaption { display: flex; justify-content: space-between; gap: 16px; padding: 0 16px 6px 0; font-size: 14px; }
+.film figcaption span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.film figcaption span:last-child { white-space: nowrap; }
+.clip {
+  position: absolute;
+  top: 0;
+  left: 22%;
+  width: 46px;
+  height: 15px;
+  border-radius: 0 0 4px 4px;
+  background: linear-gradient(var(--steel-dark), var(--steel-light) 45%, var(--steel));
+}
+.clip + .clip { left: auto; right: 22%; }
+.scan { position: relative; aspect-ratio: 1; }
+.scan img, .scan svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.scan img { object-fit: contain; }
+
+.mark path { fill: none; stroke: var(--pencil); stroke-linecap: round; stroke-linejoin: round; }
+.mark text {
+  fill: var(--pencil);
+  font-family: 'Covered By Your Grace', cursive;
+  paint-order: stroke;
+  stroke: rgb(11 14 15 / 0.75);
+  stroke-width: 4px;
+}
+.mark.pencil path { stroke-dasharray: 1; animation: draw 0.7s ease-out backwards; }
+.mark.pencil text { animation: appear 0.2s 0.6s backwards; }
+@keyframes draw { from { stroke-dashoffset: 1; } }
+@keyframes appear { from { opacity: 0; } }
+
+.reading { position: absolute; left: 4%; top: 2%; color: var(--pencil); font: 32px/1 'Covered By Your Grace', cursive; }
+
+/* Paper form */
+.desk { display: grid; padding: 20px; }
+.report {
+  display: flex;
+  flex-direction: column;
+  padding: 26px 24px 20px;
+  background: var(--paper);
+  box-shadow: 0 0 0 1px #d5dccb, 0 3px 0 #c8d2c2;
+}
+.report h2 { font-size: clamp(44px, 4.4vw, 64px); }
+.report .lead { margin-top: 8px; font-size: 18px; line-height: 1.4; }
+.report table { width: 100%; margin-top: 22px; border-collapse: collapse; }
+.report th { padding: 0 0 6px; font-size: 14px; font-weight: 400; text-align: left; }
+.report td { padding: 9px 0; border-top: 1px solid var(--dado); font-weight: 600; }
+.report tr > :not(:first-child) { text-align: right; padding-left: 12px; font-variant-numeric: tabular-nums; }
+.report .hidden-marks { margin-top: 10px; font-size: 14px; }
+.report .track { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--dado); }
+.report > .button { align-self: start; margin-top: 20px; }
+.report footer { margin-top: auto; padding-top: 22px; }
+.report footer .button { width: 100%; }
+.report footer p { margin-top: 10px; font-size: 14px; line-height: 1.4; }
+
+/* Controls */
+.rail {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto auto;
+  align-items: end;
+  gap: 12px 32px;
+  padding: 6px 10px 4px;
+}
+.dial { display: block; }
+.dial span { display: flex; justify-content: space-between; gap: 8px; }
+.dial output { font-weight: 600; font-variant-numeric: tabular-nums; }
+.dial input {
+  --track: linear-gradient(90deg, var(--ink) var(--fill), var(--steel-dark) var(--fill));
+  --knob: linear-gradient(90deg, var(--ink) 7px, #fff 7px 9px, var(--ink) 9px);
+  display: block;
+  width: 100%;
+  height: 34px;
+  margin: 0;
+  background: none;
+  appearance: none;
+  cursor: pointer;
+}
+.dial input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--track); }
+.dial input::-moz-range-track { height: 6px; border-radius: 3px; background: var(--track); }
+.dial input::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 28px;
+  margin-top: -11px;
+  border-radius: 3px;
+  background: var(--knob);
+}
+.dial input::-moz-range-thumb { width: 16px; height: 28px; border: 0; border-radius: 3px; background: var(--knob); }
+
+.rail fieldset { display: flex; border: 0; }
+.rail legend { padding: 0; }
+.rail fieldset label { position: relative; cursor: pointer; }
+.rail fieldset input { position: absolute; opacity: 0; }
+.rail fieldset span {
+  display: grid;
+  place-items: center;
+  height: 34px;
+  padding: 0 14px;
+  background: var(--steel-light);
+  box-shadow: inset 0 0 0 1px var(--steel-dark);
+}
+.rail fieldset label + label span { margin-left: -1px; }
+.rail fieldset input:checked + span { background: var(--ink); color: #fff; }
+.rail fieldset input:focus-visible + span { outline: 3px solid var(--ink); outline-offset: 2px; }
+.reset {
+  height: 34px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.lightbox.dragging .bay { opacity: 0.3; }
+.drop-hint {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  text-align: center;
+  font: 600 48px/1 'Barlow Condensed', sans-serif;
+  pointer-events: none;
+}
+
+/* Lamps: one per case, dark when the model missed it. */
+.record { padding: 44px var(--gutter) 64px; color: #f1f7ee; }
+.record > * { max-width: 1360px; margin-inline: auto; }
+.record h2 { font-size: clamp(34px, 4vw, 52px); }
+.record > p { margin-top: 12px; }
+.record ul {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 32px;
+  margin-top: 32px;
+  list-style: none;
+}
+.lamps { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; padding: 10px; border-radius: 4px; background: var(--stripe); }
+.lamps i { aspect-ratio: 1; background: #0d241d; }
+.lamps .lit { background: var(--lamp); }
+.record h3 { margin-top: 14px; font-size: 18px; line-height: 1.3; }
+.record li p { margin-top: 4px; }
+
+@media (max-width: 1080px) {
+  .room { background: linear-gradient(var(--wall) 0 420px, var(--stripe) 420px 430px, var(--dado) 430px); }
+  .lightbox { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); grid-template-rows: auto; }
+  .rack { grid-column: 1 / -1; flex-direction: row; height: auto; min-height: 0; overflow-x: auto; }
+  .thumb { width: 104px; }
+  .stage { padding-inline: 14px; }
+  .desk { padding: 14px; }
+  .rail { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .record ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 840px) {
+  .room { padding-top: 16px; gap: 16px; }
+  header { grid-template-columns: minmax(0, 1fr) auto; }
+  header p { grid-row: 2; grid-column: 1 / -1; }
+  h1 { font-size: 40px; }
+  .lightbox { grid-template-columns: minmax(0, 1fr); padding: 8px; gap: 8px; }
+  .stage { order: 1; padding: 0 10px 10px; }
+  .film { width: 100%; padding-inline: 8px; }
+  .rail { order: 2; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 20px; }
+  .rail .dial:first-child { grid-column: 1 / -1; }
+  .desk { order: 3; padding: 10px; }
+  .rack { order: 4; }
+  .reset { justify-self: end; }
+  .record ul { gap: 24px 16px; }
+  .lamps { gap: 2px; padding: 6px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; }
 }

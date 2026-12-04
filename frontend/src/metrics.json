@@ -1,0 +1,76 @@
+{
+  "full_test": {
+    "images": 897,
+    "precision": 0.945,
+    "recall": 0.928,
+    "map50": 0.962,
+    "map50_95": 0.798,
+    "classes": {
+      "Glioma": {
+        "images": 218,
+        "precision": 0.895,
+        "recall": 0.899,
+        "map50": 0.942,
+        "map50_95": 0.74
+      },
+      "Meningioma": {
+        "images": 271,
+        "precision": 0.996,
+        "recall": 0.977,
+        "map50": 0.991,
+        "map50_95": 0.869
+      },
+      "No Tumor": {
+        "images": 135,
+        "precision": 0.985,
+        "recall": 0.993,
+        "map50": 0.995,
+        "map50_95": 0.871
+      },
+      "Pituitary": {
+        "images": 323,
+        "precision": 0.902,
+        "recall": 0.843,
+        "map50": 0.92,
+        "map50_95": 0.711
+      }
+    }
+  },
+  "clean_test": {
+    "images": 481,
+    "precision": 0.939,
+    "recall": 0.918,
+    "map50": 0.95,
+    "map50_95": 0.777,
+    "classes": {
+      "Glioma": {
+        "images": 183,
+        "precision": 0.886,
+        "recall": 0.882,
+        "map50": 0.933,
+        "map50_95": 0.721
+      },
+      "Meningioma": {
+        "images": 126,
+        "precision": 1.0,
+        "recall": 0.951,
+        "map50": 0.98,
+        "map50_95": 0.847
+      },
+      "No Tumor": {
+        "images": 83,
+        "precision": 0.976,
+        "recall": 0.988,
+        "map50": 0.994,
+        "map50_95": 0.86
+      },
+      "Pituitary": {
+        "images": 119,
+        "precision": 0.893,
+        "recall": 0.85,
+        "map50": 0.895,
+        "map50_95": 0.679
+      }
+    }
+  }
+}
